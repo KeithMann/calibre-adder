@@ -1,7 +1,6 @@
 """Book metadata data model."""
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -11,25 +10,25 @@ class BookMetadata:
     filepath: str = ""
 
     # Core metadata
-    title: Optional[str] = None
+    title: str | None = None
     authors: list[str] = field(default_factory=list)
-    isbn: Optional[str] = None
-    isbn13: Optional[str] = None
+    isbn: str | None = None
+    isbn13: str | None = None
 
     # Classification
-    ddc: Optional[str] = None
-    item_type: Optional[str] = None  # Fiction, Non-Fiction, etc.
-    genre: Optional[str] = None
+    ddc: str | None = None
+    item_type: str | None = None  # Fiction, Non-Fiction, etc.
+    genre: str | None = None
     subjects: list[str] = field(default_factory=list)
 
     # Additional metadata
-    publisher: Optional[str] = None
-    year: Optional[str] = None
-    language: Optional[str] = None
-    description: Optional[str] = None
-    series: Optional[str] = None
-    series_index: Optional[float] = None
-    pages: Optional[int] = None
+    publisher: str | None = None
+    year: str | None = None
+    language: str | None = None
+    description: str | None = None
+    series: str | None = None
+    series_index: float | None = None
+    pages: int | None = None
 
     # Tracking
     sources: dict[str, str] = field(default_factory=dict)
@@ -66,7 +65,7 @@ class BookMetadata:
         return name  # Don't know how to parse, leave as is
 
     @property
-    def best_isbn(self) -> Optional[str]:
+    def best_isbn(self) -> str | None:
         """Prefer ISBN-13 over ISBN-10."""
         return self.isbn13 or self.isbn
 

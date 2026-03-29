@@ -8,15 +8,38 @@ import os
 import re
 import subprocess
 import zipfile
-from typing import Optional, Callable
+from collections.abc import Callable
 
 from .models import BookMetadata
 
+# --- Constants ---
+
+PUBLISHER_WORDS = {
+    "press",
+    "publish",
+    "books",
+    "house",
+    "inc",
+    "ltd",
+    "corp",
+    "llc",
+    "company",
+    "group",
+    "media",
+    "edition",
+    "foundation",
+    "university",
+    "institute",
+    "society",
+    "association",
+    "all rights",
+    "reserved",
+}
 
 # --- Logging ---
 
 # Module-level log function, set by caller (GUI or CLI)
-_log_fn: Optional[Callable[[str], None]] = None
+_log_fn: Callable[[str], None] | None = None
 
 
 def set_log_function(fn: Callable[[str], None]) -> None:
@@ -31,7 +54,8 @@ def _log(msg: str) -> None:
 
 # --- Anna's Archive filename parser ---
 
-def parse_annas_archive_filename(filepath: str) -> Optional[BookMetadata]:
+
+def parse_annas_archive_filename(filepath: str) -> BookMetadata | None:
     """Parse Anna's Archive download filenames.
 
     Format: Title -- Author -- Publisher info, edition, location, year -- Publisher -- ISBN -- hash -- Anna's Arc.ext
@@ -51,7 +75,7 @@ def parse_annas_archive_filename(filepath: str) -> Optional[BookMetadata]:
     # First segment is always the title
     # AA uses " _ " (space-underscore-space) as a subtitle separator
     title = segments[0].strip()
-    title = re.sub(r'\s+_\s+', ': ', title)
+    title = re.sub(r"\s+_\s+", ": ", title)
     if title:
         meta.title = title
         meta.sources["title"] = "filename_aa"
@@ -69,19 +93,19 @@ def parse_annas_archive_filename(filepath: str) -> Optional[BookMetadata]:
     if len(segments) >= 2:
         author_seg = segments[1]
         # Clean up common prefixes
-        author_seg = re.sub(r'^(?:edited by|by)\s+', '', author_seg, flags=re.IGNORECASE)
+        author_seg = re.sub(r"^(?:edited by|by)\s+", "", author_seg, flags=re.IGNORECASE)
         # Remove parenthetical role markers
-        author_seg = re.sub(r'\s*\(editor\)', '', author_seg, flags=re.IGNORECASE)
-        author_seg = re.sub(r'\s*\(ed\.?\)', '', author_seg, flags=re.IGNORECASE)
+        author_seg = re.sub(r"\s*\(editor\)", "", author_seg, flags=re.IGNORECASE)
+        author_seg = re.sub(r"\s*\(ed\.?\)", "", author_seg, flags=re.IGNORECASE)
         author_seg = author_seg.strip()
-        if author_seg and author_seg.lower() not in ('unknown', 'anonymous', 'various'):
+        if author_seg and author_seg.lower() not in ("unknown", "anonymous", "various"):
             # Could be "Last, First" or "First Last"
             meta.authors = [author_seg]
             meta.sources["authors"] = "filename_aa"
 
     # Look for year in segments (4-digit number between 1400 and 2030)
     for seg in segments:
-        m = re.search(r'\b(1[4-9]\d{2}|20[0-2]\d)\b', seg)
+        m = re.search(r"\b(1[4-9]\d{2}|20[0-2]\d)\b", seg)
         if m:
             meta.year = m.group(1)
             break
@@ -108,7 +132,7 @@ ISBN_10_RE = re.compile(r"\b(\d{9}[\dXx])\b")
 ISBN_13_RE = re.compile(r"\b(97[89]\d{10})\b")
 
 
-def find_isbns(text: str) -> tuple[Optional[str], Optional[str]]:
+def find_isbns(text: str) -> tuple[str | None, str | None]:
     """Extract ISBN-10 and ISBN-13 from text."""
     isbn13 = None
     isbn10 = None
@@ -123,7 +147,8 @@ def find_isbns(text: str) -> tuple[Optional[str], Optional[str]]:
 
 # --- Calibre ebook-meta extraction ---
 
-def extract_with_ebook_meta(filepath: str, ebook_meta_path: str) -> Optional[BookMetadata]:
+
+def extract_with_ebook_meta(filepath: str, ebook_meta_path: str) -> BookMetadata | None:
     """Extract metadata using Calibre's ebook-meta tool.
 
     This handles EPUB, PDF, MOBI, AZW, LIT, PDB, RTF, and many more formats.
@@ -131,7 +156,10 @@ def extract_with_ebook_meta(filepath: str, ebook_meta_path: str) -> Optional[Boo
     try:
         result = subprocess.run(
             [ebook_meta_path, filepath],
-            capture_output=True, text=True, timeout=30, errors="replace",
+            capture_output=True,
+            text=True,
+            timeout=30,
+            errors="replace",
         )
         if result.returncode != 0:
             _log(f"    ebook-meta failed: {result.stderr[:100]}")
@@ -230,6 +258,7 @@ def extract_with_ebook_meta(filepath: str, ebook_meta_path: str) -> Optional[Boo
 
 # --- EPUB manual extraction ---
 
+
 def extract_epub(filepath: str) -> BookMetadata:
     """Extract metadata from EPUB OPF (fallback if ebook-meta unavailable)."""
     meta = BookMetadata(filepath=filepath)
@@ -248,7 +277,7 @@ def extract_epub(filepath: str) -> BookMetadata:
     return meta
 
 
-def _find_opf(z: zipfile.ZipFile) -> Optional[str]:
+def _find_opf(z: zipfile.ZipFile) -> str | None:
     try:
         container = z.read("META-INF/container.xml").decode("utf-8", errors="replace")
         m = re.search(r'full-path="([^"]+\.opf)"', container)
@@ -263,7 +292,7 @@ def _find_opf(z: zipfile.ZipFile) -> Optional[str]:
 
 
 def _parse_opf(opf_data: str, meta: BookMetadata) -> None:
-    def dc_value(tag: str) -> Optional[str]:
+    def dc_value(tag: str) -> str | None:
         m = re.search(rf"<(?:dc:)?{tag}[^>]*>([^<]+)</(?:dc:)?{tag}>", opf_data)
         return m.group(1).strip() if m else None
 
@@ -356,11 +385,14 @@ def extract_pdf(filepath: str, pdftotext_path: str = "pdftotext") -> BookMetadat
     return meta
 
 
-def _pdftotext(filepath: str, pdftotext_path: str, pages: int = 5) -> Optional[str]:
+def _pdftotext(filepath: str, pdftotext_path: str, pages: int = 5) -> str | None:
     try:
         result = subprocess.run(
             [pdftotext_path, "-l", str(pages), "-layout", filepath, "-"],
-            capture_output=True, text=True, timeout=30, errors="replace",
+            capture_output=True,
+            text=True,
+            timeout=30,
+            errors="replace",
         )
         if result.returncode == 0 and result.stdout.strip():
             return result.stdout
@@ -369,13 +401,13 @@ def _pdftotext(filepath: str, pdftotext_path: str, pages: int = 5) -> Optional[s
     return None
 
 
-def _extract_cip_author(text: str) -> Optional[str]:
+def _extract_cip_author(text: str) -> str | None:
     m = CIP_PATTERN.search(text)
     if not m:
         return None
 
-    cip_text = text[m.end():m.end() + 500]
-    lines = [l.strip() for l in cip_text.split("\n") if l.strip()]
+    cip_text = text[m.end() : m.end() + 500]
+    lines = [line.strip() for line in cip_text.split("\n") if line.strip()]
 
     for line in lines[:5]:
         if re.match(r"^\d{3}", line) or "ISBN" in line.upper():
@@ -398,7 +430,7 @@ def _extract_cip_author(text: str) -> Optional[str]:
     return None
 
 
-def _extract_by_line(text: str) -> Optional[str]:
+def _extract_by_line(text: str) -> str | None:
     patterns = [
         r"(?:^|\n)\s*[Bb]y\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){1,3})\s*(?:\n|$)",
         r"[Aa]uthor:?\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){1,3})",
@@ -412,13 +444,8 @@ def _extract_by_line(text: str) -> Optional[str]:
     return None
 
 
-def _extract_copyright_author(text: str) -> Optional[str]:
-    PUBLISHER_WORDS = {
-        "press", "publish", "books", "house", "inc", "ltd", "corp",
-        "llc", "company", "group", "media", "edition", "foundation",
-        "university", "institute", "society", "association",
-        "all rights", "reserved",
-    }
+def _extract_copyright_author(text: str) -> str | None:
+
     patterns = [
         r"[Cc]opyright\s*(?:\(c\)|©)?\s*\d{4}(?:\s*[-,]\s*\d{4})?\s+(?:by\s+)?([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){1,3})",
         r"©\s*\d{4}(?:\s*[-,]\s*\d{4})?\s+(?:by\s+)?([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){1,3})",
@@ -434,6 +461,7 @@ def _extract_copyright_author(text: str) -> Optional[str]:
 
 
 # --- RTF manual extraction ---
+
 
 def extract_rtf(filepath: str) -> BookMetadata:
     meta = BookMetadata(filepath=filepath)
@@ -483,7 +511,7 @@ MANUAL_EXTRACTORS = {
 }
 
 
-def _find_ebook_meta(calibredb_path: str) -> Optional[str]:
+def _find_ebook_meta(calibredb_path: str) -> str | None:
     """Find ebook-meta.exe next to calibredb.exe."""
     if not calibredb_path:
         return None

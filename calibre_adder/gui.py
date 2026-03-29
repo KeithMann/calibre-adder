@@ -3,16 +3,14 @@
 import os
 import threading
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-from pathlib import Path
-from typing import Optional
+from tkinter import filedialog, messagebox, ttk
 
-from .config import Config, SUPPORTED_FORMATS
-from .models import BookMetadata
+from .calibre import add_book
+from .classify import classify_book
+from .config import SUPPORTED_FORMATS, Config
 from .extract import extract_metadata, set_log_function
 from .lookup import lookup_isbn
-from .classify import classify_book
-from .calibre import add_book
+from .models import BookMetadata
 
 
 class SettingsDialog(tk.Toplevel):
@@ -33,64 +31,86 @@ class SettingsDialog(tk.Toplevel):
         row = 0
 
         # calibredb path
-        ttk.Label(frame, text="calibredb.exe path:").grid(row=row, column=0, sticky="w", pady=3)
+        calibredb_tklabel = ttk.Label(frame, text="calibredb.exe path:")
+        calibredb_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.calibredb_var = tk.StringVar(value=config.calibredb_path)
         entry_frame = ttk.Frame(frame)
         entry_frame.grid(row=row, column=0, sticky="ew", pady=2)
-        ttk.Entry(entry_frame, textvariable=self.calibredb_var, width=55).pack(side="left", fill="x", expand=True)
-        ttk.Button(entry_frame, text="Browse", command=self._browse_calibredb).pack(side="right", padx=(5, 0))
+        calibredb_tkentry = ttk.Entry(entry_frame, textvariable=self.calibredb_var, width=55)
+        calibredb_tkentry.pack(side="left", fill="x", expand=True)
+        calibredb_tkbutton = ttk.Button(entry_frame, text="Browse", command=self._browse_calibredb)
+        calibredb_tkbutton.pack(side="right", padx=(5, 0))
         row += 1
 
         # Library path
-        ttk.Label(frame, text="Calibre library path:").grid(row=row, column=0, sticky="w", pady=3)
+        library_tklabel = ttk.Label(frame, text="Calibre library path:")
+        library_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.library_var = tk.StringVar(value=config.library_path)
         entry_frame = ttk.Frame(frame)
         entry_frame.grid(row=row, column=0, sticky="ew", pady=2)
-        ttk.Entry(entry_frame, textvariable=self.library_var, width=55).pack(side="left", fill="x", expand=True)
-        ttk.Button(entry_frame, text="Browse", command=self._browse_library).pack(side="right", padx=(5, 0))
+        library_tkentry = ttk.Entry(entry_frame, textvariable=self.library_var, width=55)
+        library_tkentry.pack(side="left", fill="x", expand=True)
+        library_tkbutton = ttk.Button(entry_frame, text="Browse", command=self._browse_library)
+        library_tkbutton.pack(side="right", padx=(5, 0))
         row += 1
 
         # Content server URL
-        ttk.Label(frame, text="Content server URL (recommended):").grid(row=row, column=0, sticky="w", pady=3)
+        server_tklabel = ttk.Label(frame, text="Content server URL (recommended):")
+        server_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.server_var = tk.StringVar(value=config.content_server_url)
-        ttk.Entry(frame, textvariable=self.server_var, width=55).grid(row=row, column=0, sticky="ew", pady=2)
+        server_tkentry = ttk.Entry(frame, textvariable=self.server_var, width=55)
+        server_tkentry.grid(row=row, column=0, sticky="ew", pady=2)
         row += 1
 
         # ISBNdb JSONL
-        ttk.Label(frame, text="ISBNdb JSONL path (optional):").grid(row=row, column=0, sticky="w", pady=3)
+        isbndb_tklabel = ttk.Label(frame, text="ISBNdb JSONL path (optional):")
+        isbndb_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.isbndb_var = tk.StringVar(value=config.isbndb_jsonl_path)
         entry_frame = ttk.Frame(frame)
         entry_frame.grid(row=row, column=0, sticky="ew", pady=2)
-        ttk.Entry(entry_frame, textvariable=self.isbndb_var, width=55).pack(side="left", fill="x", expand=True)
-        ttk.Button(entry_frame, text="Browse", command=self._browse_isbndb).pack(side="right", padx=(5, 0))
+        isbndb_tkentry = ttk.Entry(entry_frame, textvariable=self.isbndb_var, width=55)
+        isbndb_tkentry.pack(side="left", fill="x", expand=True)
+        isbndb_tkbutton = ttk.Button(entry_frame, text="Browse", command=self._browse_isbndb)
+        isbndb_tkbutton.pack(side="right", padx=(5, 0))
         row += 1
 
         # Anthropic API key
-        ttk.Label(frame, text="Anthropic API key (optional):").grid(row=row, column=0, sticky="w", pady=3)
+        apikey_tklabel = ttk.Label(frame, text="Anthropic API key (optional):")
+        apikey_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.apikey_var = tk.StringVar(value=config.anthropic_api_key)
-        ttk.Entry(frame, textvariable=self.apikey_var, width=55, show="*").grid(row=row, column=0, sticky="ew", pady=2)
+        apikey_tkentry = ttk.Entry(frame, textvariable=self.apikey_var, width=55, show="*")
+        apikey_tkentry.grid(row=row, column=0, sticky="ew", pady=2)
         row += 1
 
         # Automerge mode
-        ttk.Label(frame, text="Duplicate handling:").grid(row=row, column=0, sticky="w", pady=3)
+        automerge_tklabel = ttk.Label(frame, text="Duplicate handling:")
+        automerge_tklabel.grid(row=row, column=0, sticky="w", pady=3)
         row += 1
         self.automerge_var = tk.StringVar(value=config.automerge_mode)
         merge_frame = ttk.Frame(frame)
         merge_frame.grid(row=row, column=0, sticky="w", pady=2)
-        for val, label in [("ignore", "Skip duplicates"), ("overwrite", "Overwrite"), ("new_record", "Add as new")]:
-            ttk.Radiobutton(merge_frame, text=label, variable=self.automerge_var, value=val).pack(side="left", padx=(0, 15))
+        merge_options = [
+            ("ignore", "Skip duplicates"),
+            ("overwrite", "Overwrite"),
+            ("new_record", "Add as new"),
+        ]
+        for val, label in merge_options:
+            radio = ttk.Radiobutton(merge_frame, text=label, variable=self.automerge_var, value=val)
+            radio.pack(side="left", padx=(0, 15))
         row += 1
 
         # Buttons
         btn_frame = ttk.Frame(frame)
         btn_frame.grid(row=row, column=0, sticky="e", pady=(15, 0))
-        ttk.Button(btn_frame, text="Save", command=self._save).pack(side="right", padx=(5, 0))
-        ttk.Button(btn_frame, text="Cancel", command=self.destroy).pack(side="right")
+        save_tkbutton = ttk.Button(btn_frame, text="Save", command=self._save)
+        save_tkbutton.pack(side="right", padx=(5, 0))
+        cancel_tkbutton = ttk.Button(btn_frame, text="Cancel", command=self.destroy)
+        cancel_tkbutton.pack(side="right")
 
     def _browse_calibredb(self):
         path = filedialog.askopenfilename(
@@ -128,9 +148,9 @@ class SettingsDialog(tk.Toplevel):
 class MainWindow:
     """Main application window."""
 
-    def __init__(self, initial_path: Optional[str] = None):
+    def __init__(self, initial_path: str | None = None):
         self.config = Config.load()
-        self.current_meta: Optional[BookMetadata] = None
+        self.current_meta: BookMetadata | None = None
 
         self.root = tk.Tk()
         self.root.title("calibre-adder")
@@ -168,9 +188,12 @@ class MainWindow:
         main.columnconfigure(0, weight=1)
 
         self.filepath_var = tk.StringVar()
-        ttk.Entry(file_frame, textvariable=self.filepath_var, width=60).pack(side="left", fill="x", expand=True)
-        ttk.Button(file_frame, text="File...", command=self._browse_file).pack(side="left", padx=(5, 0))
-        ttk.Button(file_frame, text="Dir...", command=self._browse_dir).pack(side="left", padx=(5, 0))
+        filepath_tkentry = ttk.Entry(file_frame, textvariable=self.filepath_var, width=60)
+        filepath_tkentry.pack(side="left", fill="x", expand=True)
+        file_tkbutton = ttk.Button(file_frame, text="File...", command=self._browse_file)
+        file_tkbutton.pack(side="left", padx=(5, 0))
+        dir_tkbutton = ttk.Button(file_frame, text="Dir...", command=self._browse_dir)
+        dir_tkbutton.pack(side="left", padx=(5, 0))
 
         # --- Metadata fields ---
         meta_frame = ttk.LabelFrame(main, text="Metadata", padding=5)
@@ -189,7 +212,8 @@ class MainWindow:
             ("Language", "language"),
         ]
         for i, (label, key) in enumerate(fields):
-            ttk.Label(meta_frame, text=f"{label}:").grid(row=i, column=0, sticky="w", padx=(0, 10), pady=2)
+            field_tklabel = ttk.Label(meta_frame, text=f"{label}:")
+            field_tklabel.grid(row=i, column=0, sticky="w", padx=(0, 10), pady=2)
             var = tk.StringVar()
             entry = ttk.Entry(meta_frame, textvariable=var, width=60)
             entry.grid(row=i, column=1, sticky="ew", pady=2)
@@ -204,7 +228,9 @@ class MainWindow:
         btn_frame = ttk.Frame(main)
         btn_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
 
-        self.classify_btn = ttk.Button(btn_frame, text="Classify with AI", command=self._on_classify)
+        self.classify_btn = ttk.Button(
+            btn_frame, text="Classify with AI", command=self._on_classify
+        )
         self.classify_btn.pack(side="left", padx=(0, 5))
 
         self.add_btn = ttk.Button(btn_frame, text="Add to Calibre", command=self._on_add)
@@ -271,7 +297,9 @@ class MainWindow:
         meta.title = self.field_vars["title"].get() or None
         authors_str = self.field_vars["authors"].get()
         if authors_str:
-            meta.authors = [a.strip() for a in authors_str.replace("&", ";").split(";") if a.strip()]
+            meta.authors = [
+                a.strip() for a in authors_str.replace("&", ";").split(";") if a.strip()
+            ]
         else:
             meta.authors = []
         isbn_val = self.field_vars["isbn"].get()
@@ -336,9 +364,15 @@ class MainWindow:
             def do_lookup():
                 result = lookup_isbn(
                     meta.best_isbn,
-                    openlib_jsonl_path=self.config.openlib_jsonl_path if self.config.has_openlib else None,
-                    isbndb_jsonl_path=self.config.isbndb_jsonl_path if self.config.has_isbndb else None,
-                    goodreads_jsonl_path=self.config.goodreads_jsonl_path if self.config.has_goodreads else None,
+                    openlib_jsonl_path=self.config.openlib_jsonl_path
+                    if self.config.has_openlib
+                    else None,
+                    isbndb_jsonl_path=self.config.isbndb_jsonl_path
+                    if self.config.has_isbndb
+                    else None,
+                    goodreads_jsonl_path=self.config.goodreads_jsonl_path
+                    if self.config.has_goodreads
+                    else None,
                     log_fn=self._log,
                 )
                 self.root.after(0, lambda: self._handle_lookup_result(result))
@@ -359,9 +393,13 @@ class MainWindow:
         def do_lookup():
             result = lookup_isbn(
                 isbn,
-                openlib_jsonl_path=self.config.openlib_jsonl_path if self.config.has_openlib else None,
+                openlib_jsonl_path=self.config.openlib_jsonl_path
+                if self.config.has_openlib
+                else None,
                 isbndb_jsonl_path=self.config.isbndb_jsonl_path if self.config.has_isbndb else None,
-                goodreads_jsonl_path=self.config.goodreads_jsonl_path if self.config.has_goodreads else None,
+                goodreads_jsonl_path=self.config.goodreads_jsonl_path
+                if self.config.has_goodreads
+                else None,
                 log_fn=self._log,
             )
 
@@ -369,7 +407,7 @@ class MainWindow:
 
         threading.Thread(target=do_lookup, daemon=True).start()
 
-    def _handle_lookup_result(self, result: Optional[BookMetadata]):
+    def _handle_lookup_result(self, result: BookMetadata | None):
         if result:
             self._log(f"  Lookup found: {result.summary()}")
             meta = self._read_fields_to_meta()
@@ -394,7 +432,7 @@ class MainWindow:
 
         threading.Thread(target=do_classify, daemon=True).start()
 
-    def _handle_classify_result(self, result: Optional[BookMetadata]):
+    def _handle_classify_result(self, result: BookMetadata | None):
         if result:
             # Log what the AI found, highlighting new fields
             meta = self._read_fields_to_meta()
@@ -422,7 +460,7 @@ class MainWindow:
             if improved:
                 self._log(f"  AI improved: {', '.join(improved)}")
             if not new_fields and not improved:
-                self._log(f"  AI confirmed existing metadata (nothing new)")
+                self._log("  AI confirmed existing metadata (nothing new)")
 
             # Use force_merge to allow AI to overwrite with better data
             meta.force_merge(result)
@@ -486,8 +524,12 @@ class MainWindow:
 
             for i, filepath in enumerate(files):
                 basename = os.path.basename(filepath)
-                self.root.after(0, lambda b=basename, n=i+1, t=len(files):
-                    self._set_status(f"Batch: {n}/{t} - {b}"))
+                self.root.after(
+                    0,
+                    lambda b=basename, n=i + 1, t=len(files): self._set_status(
+                        f"Batch: {n}/{t} - {b}"
+                    ),
+                )
 
                 # Extract
                 meta = extract_metadata(
@@ -495,13 +537,28 @@ class MainWindow:
                     calibredb_path=self.config.calibredb_path,
                 )
 
+                if self.config.has_openlib:
+                    openlib_jsonl_path = self.config.openlib_jsonl_path
+                else:
+                    openlib_jsonl_path = None
+
+                if self.config.has_isbndb:
+                    isbndb_jsonl_path = self.config.isbndb_jsonl_path
+                else:
+                    isbndb_jsonl_path = None
+
+                if self.config.has_goodreads:
+                    goodreads_jsonl_path = self.config.goodreads_jsonl_path
+                else:
+                    goodreads_jsonl_path = None
+
                 # Lookup if ISBN found
                 if meta.best_isbn:
                     lookup_result = lookup_isbn(
                         meta.best_isbn,
-                        openlib_jsonl_path=self.config.openlib_jsonl_path if self.config.has_openlib else None,
-                        isbndb_jsonl_path=self.config.isbndb_jsonl_path if self.config.has_isbndb else None,
-                        goodreads_jsonl_path=self.config.goodreads_jsonl_path if self.config.has_goodreads else None,
+                        openlib_jsonl_path=openlib_jsonl_path,
+                        isbndb_jsonl_path=isbndb_jsonl_path,
+                        goodreads_jsonl_path=goodreads_jsonl_path,
                         log_fn=self._log,
                     )
                     if lookup_result:
@@ -518,13 +575,17 @@ class MainWindow:
                     success, message = add_book(filepath, meta, self.config, log_fn=self._log)
                     if success:
                         added += 1
-                        self.root.after(0, lambda m=f"  + {basename}: {meta.summary()}": self._log(m))
+                        self.root.after(
+                            0, lambda m=f"  + {basename}: {meta.summary()}": self._log(m)
+                        )
                     else:
                         failed += 1
                         self.root.after(0, lambda m=f"  ! {basename}: {message}": self._log(m))
                 else:
                     skipped += 1
-                    self.root.after(0, lambda m=f"  - {basename}: no metadata, skipped": self._log(m))
+                    self.root.after(
+                        0, lambda m=f"  - {basename}: no metadata, skipped": self._log(m)
+                    )
 
             summary = f"\n=== Batch complete: {added} added, {failed} failed, {skipped} skipped ==="
             self.root.after(0, lambda: (self._log(summary), self._set_status("Batch complete")))

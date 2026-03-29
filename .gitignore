@@ -9,3 +9,5 @@ build/
 .venv/
 venv/
 *.log
+.vscode/settings.json
+.ruff_cache/

@@ -1,6 +1,7 @@
 """Entry point for calibre-adder."""
 
 import sys
+
 from .gui import MainWindow
 
 

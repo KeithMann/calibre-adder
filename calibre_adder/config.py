@@ -2,10 +2,8 @@
 
 import json
 import os
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
-
 
 CONFIG_DIR = Path.home() / ".calibre-adder"
 CONFIG_FILE = CONFIG_DIR / "config.json"

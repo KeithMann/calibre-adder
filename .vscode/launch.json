@@ -1,0 +1,12 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "calibre-adder",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "calibre_adder",
+            "console": "integratedTerminal"
+        }
+    ]
+}

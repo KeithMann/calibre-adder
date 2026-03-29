@@ -1,12 +1,10 @@
 """AI-powered metadata classification via the Anthropic Messages API."""
 
 import json
-from typing import Optional
 
 import requests
 
 from .models import BookMetadata
-
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 MODEL = "claude-haiku-4-5-20251001"
@@ -18,14 +16,14 @@ SYSTEM_PROMPT = """You are a librarian classifying books. Given whatever metadat
 3. Whether the title and author fields appear to be transposed
 4. Item type: Fiction, Non-Fiction, Reference, Sheet Music, Comics, Magazine, Academic, or Non-Book
 5. Genre (for fiction only): SF, Fantasy, Mystery, Horror, Romance, Western, Historical Fiction, Literary Fiction, Thriller, Adventure, Humor, Drama, War Fiction, Children's, YA, or General Fiction
-6. DDC number (Dewey Decimal Classification, 3-6 digits like 813.54 or 005.133)
+6. DDC number (Dewey Decimal Classification, 3 digits from 001 to 999 plus an optional decimal and any number of digits after the decimal, like 002 or 813.54 or 005.133)
 7. DDC confidence: high, medium, or low
 8. Whether the item needs human review, and why
 
 Respond ONLY with a JSON object, no markdown fencing, no preamble."""
 
 
-def classify_book(meta: BookMetadata, api_key: str, log_fn=None) -> Optional[BookMetadata]:
+def classify_book(meta: BookMetadata, api_key: str, log_fn=None) -> BookMetadata | None:
     """Classify a book using the Anthropic Messages API.
 
     Takes existing metadata and returns enriched metadata.
@@ -74,7 +72,8 @@ def classify_book(meta: BookMetadata, api_key: str, log_fn=None) -> Optional[Boo
 
         if resp.status_code != 200:
             msg = f"    AI API status {resp.status_code}: {resp.text[:200]}"
-            if log_fn: log_fn(msg)
+            if log_fn:
+                log_fn(msg)
             print(msg)
             return None
 
@@ -96,9 +95,7 @@ def classify_book(meta: BookMetadata, api_key: str, log_fn=None) -> Optional[Boo
 
         cleaned_author = result.get("cleaned_author")
         if cleaned_author and cleaned_author.lower() not in ("unknown", "anonymous"):
-            enriched.authors = [
-                a.strip() for a in cleaned_author.split(";") if a.strip()
-            ]
+            enriched.authors = [a.strip() for a in cleaned_author.split(";") if a.strip()]
             enriched.sources["authors"] = "ai"
 
         ddc = result.get("ddc")
@@ -116,27 +113,37 @@ def classify_book(meta: BookMetadata, api_key: str, log_fn=None) -> Optional[Boo
 
         if log_fn:
             fields_found = []
-            if enriched.title: fields_found.append(f"title={enriched.title}")
-            if enriched.authors: fields_found.append(f"authors={enriched.author_string}")
-            if enriched.ddc: fields_found.append(f"DDC={enriched.ddc}")
-            if enriched.item_type: fields_found.append(f"type={enriched.item_type}")
-            if enriched.genre: fields_found.append(f"genre={enriched.genre}")
-            log_fn(f"    AI returned: {', '.join(fields_found) if fields_found else 'nothing useful'}")
+            if enriched.title:
+                fields_found.append(f"title={enriched.title}")
+            if enriched.authors:
+                fields_found.append(f"authors={enriched.author_string}")
+            if enriched.ddc:
+                fields_found.append(f"DDC={enriched.ddc}")
+            if enriched.item_type:
+                fields_found.append(f"type={enriched.item_type}")
+            if enriched.genre:
+                fields_found.append(f"genre={enriched.genre}")
+            log_fn(
+                f"    AI returned: {', '.join(fields_found) if fields_found else 'nothing useful'}"
+            )
 
         return enriched
 
     except requests.RequestException as e:
         msg = f"    AI request error: {e}"
-        if log_fn: log_fn(msg)
+        if log_fn:
+            log_fn(msg)
         print(msg)
         return None
     except json.JSONDecodeError as e:
         msg = f"    AI JSON parse error: {e}"
-        if log_fn: log_fn(msg)
+        if log_fn:
+            log_fn(msg)
         print(msg)
         return None
     except (KeyError, IndexError) as e:
         msg = f"    AI response parse error: {e}"
-        if log_fn: log_fn(msg)
+        if log_fn:
+            log_fn(msg)
         print(msg)
         return None

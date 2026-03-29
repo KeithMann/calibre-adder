@@ -2,26 +2,24 @@
 
 import json
 import re
-from typing import Optional
 
 import requests
 
 from .models import BookMetadata
-
 
 TIMEOUT = 10  # seconds
 
 
 # --- Library of Congress ---
 
-def lookup_loc(isbn: str) -> Optional[BookMetadata]:
+
+def lookup_loc(isbn: str) -> BookMetadata | None:
     """Query Library of Congress by ISBN. Returns metadata or None."""
-    url = f"https://lccn.loc.gov/search/?q={isbn}&all=true&searchtype=startwith&st=isbn"
     # LOC has a JSON API via their MARCXML service
-    marc_url = f"https://www.loc.gov/search/?q={isbn}&fo=json"
+    loc_marcxml_service_url = f"https://www.loc.gov/search/?q={isbn}&fo=json"
 
     try:
-        resp = requests.get(marc_url, timeout=TIMEOUT)
+        resp = requests.get(loc_marcxml_service_url, timeout=TIMEOUT)
         if resp.status_code != 200:
             return None
 
@@ -73,12 +71,15 @@ def lookup_loc(isbn: str) -> Optional[BookMetadata]:
 
 # --- Open Library API ---
 
-def lookup_openlibrary(isbn: str) -> Optional[BookMetadata]:
+
+def lookup_openlibrary(isbn: str) -> BookMetadata | None:
     """Query Open Library by ISBN. Returns metadata or None."""
-    url = f"https://openlibrary.org/api/books?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    openlibrary_books_api_url = "https://openlibrary.org/api/books"
+    openlibrary_books_api_args = f"?bibkeys=ISBN:{isbn}&format=json&jscmd=data"
+    openlibrary_books_api_call = openlibrary_books_api_url + openlibrary_books_api_args
 
     try:
-        resp = requests.get(url, timeout=TIMEOUT)
+        resp = requests.get(openlibrary_books_api_call, timeout=TIMEOUT)
         if resp.status_code != 200:
             return None
 
@@ -138,7 +139,8 @@ def lookup_openlibrary(isbn: str) -> Optional[BookMetadata]:
 
 # --- Open Library JSONL dump (offline) ---
 
-def lookup_openlib_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
+
+def lookup_openlib_jsonl(isbn: str, jsonl_path: str) -> BookMetadata | None:
     """Search an Open Library JSONL dump for an ISBN.
 
     This is a linear scan and will be slow for large files.
@@ -173,10 +175,7 @@ def lookup_openlib_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
 
                     authors = record.get("authors", [])
                     if authors:
-                        meta.authors = [
-                            a.get("name", "").strip()
-                            for a in authors if a.get("name")
-                        ]
+                        meta.authors = [a.get("name", "").strip() for a in authors if a.get("name")]
                         meta.sources["authors"] = "openlib_jsonl"
 
                     return meta
@@ -188,7 +187,8 @@ def lookup_openlib_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
 
 # --- ISBNdb JSONL dump (offline) ---
 
-def lookup_isbndb_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
+
+def lookup_isbndb_jsonl(isbn: str, jsonl_path: str) -> BookMetadata | None:
     """Search an ISBNdb JSONL dump for an ISBN.
 
     ISBNdb records typically have: isbn, isbn13, title, authors (list),
@@ -266,7 +266,8 @@ def lookup_isbndb_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
 
 # --- Goodreads JSONL dump (offline) ---
 
-def lookup_goodreads_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]:
+
+def lookup_goodreads_jsonl(isbn: str, jsonl_path: str) -> BookMetadata | None:
     """Search a Goodreads seekable JSONL dump for an ISBN.
 
     Uses the book_basic_book_data endpoint format. Has title, authors,
@@ -324,8 +325,12 @@ def lookup_goodreads_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]
                 if publisher:
                     meta.publisher = str(publisher).strip()
 
-                pub_year = book_data.get("publication_year") or book_data.get("original_publication_year")
-                if pub_year:
+                pub_year = book_data.get("publication_year")
+
+                if pub_year is None:
+                    pub_year = book_data.get("original_publication_year")
+
+                if pub_year is not None:
                     meta.year = str(pub_year)[:4]
 
                 num_pages = book_data.get("num_pages")
@@ -349,13 +354,14 @@ def lookup_goodreads_jsonl(isbn: str, jsonl_path: str) -> Optional[BookMetadata]
 
 # --- Combined lookup ---
 
+
 def lookup_isbn(
     isbn: str,
-    openlib_jsonl_path: Optional[str] = None,
-    isbndb_jsonl_path: Optional[str] = None,
-    goodreads_jsonl_path: Optional[str] = None,
-    log_fn: Optional[callable] = None,
-) -> Optional[BookMetadata]:
+    openlib_jsonl_path: str | None = None,
+    isbndb_jsonl_path: str | None = None,
+    goodreads_jsonl_path: str | None = None,
+    log_fn: callable | None = None,
+) -> BookMetadata | None:
     """Try all available lookup sources for an ISBN and merge results.
 
     Tries every configured source and merges results together, so

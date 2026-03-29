@@ -5,12 +5,11 @@ the Calibre GUI is open), falls back to direct library access if the
 content server isn't available.
 """
 
-import subprocess
 import re
-from typing import Optional
+import subprocess
 
-from .models import BookMetadata
 from .config import Config
+from .models import BookMetadata
 
 
 class CalibreError(Exception):
